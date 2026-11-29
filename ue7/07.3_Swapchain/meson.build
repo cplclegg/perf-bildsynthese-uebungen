@@ -26,7 +26,7 @@ headers = [
     'VertexBuffer.hpp',
     'Window.hpp',
     'Surface.hpp',
-    'Swapchain.hpp',
+    'SwapChain.hpp',
     'VulkanUtils.hpp',
 ]
 
@@ -37,7 +37,7 @@ sources = [
     'VertexBuffer.cpp',
     'Window.cpp',
     'Surface.cpp',
-    'Swapchain.cpp',
+    'SwapChain.cpp',
 ]
 
 glslang = find_program('glslangValidator')
