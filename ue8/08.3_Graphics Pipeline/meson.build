@@ -18,7 +18,7 @@ deps = [
 
 headers = [
     'Device.hpp',
-    'HelloVulkan16.hpp',
+    'HelloVulkan15.hpp',
     'Instance.hpp',
     'stb_image.h',
     'Texture.hpp',
@@ -28,7 +28,7 @@ headers = [
     'Surface.hpp',
     'SwapChain.hpp',
     'VulkanUtils.hpp',
-    'GraphicsPipeline.hpp',
+    'Depthbuffer.hpp',
 ]
 
 sources = [
@@ -39,7 +39,7 @@ sources = [
     'Window.cpp',
     'Surface.cpp',
     'SwapChain.cpp',
-    'GraphicsPipeline.cpp',
+    'Depthbuffer.cpp',
 ]
 
 glslang = find_program('glslangValidator')
