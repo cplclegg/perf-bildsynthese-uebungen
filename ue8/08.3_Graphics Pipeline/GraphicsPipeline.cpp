@@ -10,7 +10,15 @@
 // - store object in _renderpass
 void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat depthAttachmentFormat)
 {
+    VkAttachmentReference inputAttachmentColor
 
+    VkSubpassDescription subpassDescription {
+        .flags = 0,
+        .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
+        .inputAttachmentCount = 2,
+        .pInputAttachments = &inputAttachments,
+        .
+    };
 }
 
 // create a descriptor set layout object
