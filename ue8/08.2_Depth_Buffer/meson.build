@@ -28,6 +28,7 @@ headers = [
     'Surface.hpp',
     'SwapChain.hpp',
     'VulkanUtils.hpp',
+    'Depthbuffer.hpp',
 ]
 
 sources = [
@@ -38,6 +39,7 @@ sources = [
     'Window.cpp',
     'Surface.cpp',
     'SwapChain.cpp',
+    'Depthbuffer.cpp',
 ]
 
 glslang = find_program('glslangValidator')
