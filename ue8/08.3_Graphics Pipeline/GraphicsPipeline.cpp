@@ -2,6 +2,9 @@
 // Created by tomnir on 04.12.26.
 //
 #include "GraphicsPipeline.hpp"
+#include "VulkanUtils.hpp"
+#include <vector>
+#include <bits/fs_path.h>
 
 // create a render pass object
 // - with one color and one depth attachment
@@ -10,15 +13,87 @@
 // - store object in _renderpass
 void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat depthAttachmentFormat)
 {
-    VkAttachmentReference inputAttachmentColor
+
+    std::vector<VkAttachmentReference> attachmentReferences {};
+
+    VkAttachmentReference colorAttachmentReference {
+        .attachment = 0,
+        .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+    };
+    attachmentReferences.push_back(colorAttachmentReference);
+
+    VkAttachmentReference depthAttachmentReference {
+        .attachment = 0,
+        .layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+    };
+    attachmentReferences.push_back(depthAttachmentReference);
 
     VkSubpassDescription subpassDescription {
         .flags = 0,
         .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
-        .inputAttachmentCount = 2,
-        .pInputAttachments = &inputAttachments,
-        .
+        .inputAttachmentCount = 0,
+        .pInputAttachments = nullptr,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &colorAttachmentReference,
+        .pResolveAttachments = nullptr,
+        .pDepthStencilAttachment = &depthAttachmentReference,
+        .preserveAttachmentCount = 0,
+        .pPreserveAttachments = nullptr
     };
+
+    std::vector<VkAttachmentDescription> attachmentDescriptions {};
+
+    VkAttachmentDescription colorAttachmentDescription {
+        .flags = 0,
+        .format = colorAttachmentFormat,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, // todo: check if correct
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+    };
+    attachmentDescriptions.push_back(colorAttachmentDescription);
+
+    VkAttachmentDescription depthAttachmentDescription {
+        .flags = 0,
+        .format = depthAttachmentFormat,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, // todo: check if correct
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+    };
+    attachmentDescriptions.push_back(depthAttachmentDescription);
+
+    VkSubpassDependency subpassDependency {
+        .srcSubpass = VK_SUBPASS_EXTERNAL,
+        .dstSubpass = 0,
+        .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dstStageMask {},
+        .srcAccessMask = 0,
+        .dstAccessMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dependencyFlags {}
+    };
+
+    VkRenderPassCreateInfo renderPassCI {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .attachmentCount = static_cast<uint32_t>(attachmentReferences.size()),
+        .pAttachments = attachmentDescriptions.data(),
+        .subpassCount = 1,
+        .pSubpasses = &subpassDescription,
+        .dependencyCount = 1,
+        .pDependencies = &subpassDependency
+    };
+    if (vkCreateRenderPass(_device, &renderPassCI, nullptr, &_renderPass) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating render pass");
+    }
 }
 
 // create a descriptor set layout object
@@ -28,6 +103,36 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
 void GraphicsPipeline::createDescriptorSetLayout()
 {
 
+    std::vector<VkDescriptorSetLayoutBinding> layoutBindings {};
+
+    VkDescriptorSetLayoutBinding uniformBuffer {
+        .binding = 0,
+        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+        .pImmutableSamplers = nullptr};
+    layoutBindings.push_back(uniformBuffer);
+
+    VkDescriptorSetLayoutBinding imageSampler {
+        .binding = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+        .pImmutableSamplers = nullptr};
+    layoutBindings.push_back(imageSampler);
+
+    VkDescriptorSetLayoutCreateInfo descriptorSetLayoutCreateInfo {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .bindingCount = static_cast<uint32_t>(layoutBindings.size()),
+        .pBindings = layoutBindings.data()
+    };
+
+    if (vkCreateDescriptorSetLayout(_device, &descriptorSetLayoutCreateInfo, nullptr, &_descriptorSetLayout) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating descriptor set layout for graphics pipeline");
+    }
 }
 
 // create a pipeline layout object
@@ -35,41 +140,189 @@ void GraphicsPipeline::createDescriptorSetLayout()
 // - store object in _pipeline layout
 void GraphicsPipeline::createPipelineLayout()
 {
+    VkPipelineLayoutCreateInfo pipelineLayoutCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .setLayoutCount = 1,
+        .pSetLayouts = &_descriptorSetLayout,
+        .pushConstantRangeCount = 0,
+        .pPushConstantRanges = nullptr
+    };
 
+    if (vkCreatePipelineLayout(_device, &pipelineLayoutCI, nullptr, _pipelineLayout) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating graphics pipeline layout");
+    }
 }
 
-// create a graphics pipeline object
-// - create vertex shader module from file shaders/testapp.vert.spv
-// - create fragment shader module from file shaders/testapp.frag.spv
-// - create corresponding shader stage create info structures
-// - create vertex input state create info structure
-//   - binding is 0
-//   - see locations in the vertex shader
-//   - use sizeof and offsetof with Vertex structure
-// - create input assemply state create info structure
-//   - vertex data consists of a triangle list
-// - create viewport state create info structure
-//   - viewport and scissor will be dynamic state
-// - create rasterization state create info structure
-//   - set polygon mode to fill
-// - create multisample state create info structure
-//   - disable multisampling
-// - create depth-stencil state create info structure
-//   - enable depth test
-//   - disable stencil test
-// - create color blend state create info structure
-//   - disable color blending
-// - create dynamic state create info
-//   - viewport and scissor are dynamic state
-// - create graphics pipeline object
-//   - use all previously created create infos
-//   - use _pipelineLyout
-//   - use _renderPass
-// - store object in _graphicsPipeline
-// - destroy the shader modules
+
 void GraphicsPipeline::createPipeline()
 {
+    // create a graphics pipeline object
 
+    // - create vertex shader module from file builddir/testapp.vert.spv
+    // - create fragment shader module from file builddir/testapp.frag.spv
+    auto vertexShaderCode = VulkanUtils::readFile("builddir/testapp.vert.spv");
+    auto fragmentShaderCode = VulkanUtils::readFile("builddir/testapp.frag.spv");
+
+    VkShaderModuleCreateInfo vertexModuleCI {
+        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .codeSize = static_cast<uint32_t>(vertexShaderCode.size()),
+        .pCode = reinterpret_cast<const uint32_t *>(vertexShaderCode.data())
+    };
+    VkShaderModuleCreateInfo fragmentModuleCI {
+        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .codeSize = static_cast<uint32_t>(fragmentShaderCode.size()),
+        .pCode = reinterpret_cast<const uint32_t *>(fragmentShaderCode.data())
+    };
+
+    VkShaderModule vertexShader {};
+    VkShaderModule fragmentShader {};
+
+    if (vkCreateShaderModule(_device, &vertexModuleCI, nullptr, &vertexShader) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating vertex shader module");
+    }
+    if (vkCreateShaderModule(_device, &fragmentModuleCI, nullptr, &fragmentShader) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating fragment shader module");
+    }
+
+    // - create corresponding shader stage create info structures
+    VkPipelineShaderStageCreateInfo vertexShaderStageCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .stage = VK_SHADER_STAGE_VERTEX_BIT,
+        .module = vertexShader,
+        .pName = "main",
+        .pSpecializationInfo = nullptr
+    };
+    VkPipelineShaderStageCreateInfo fragmentShaderStageCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+        .module = fragmentShader,
+        .pName = "main",
+        .pSpecializationInfo = nullptr
+    };
+
+    // - create vertex input state create info structure
+    //   - binding is 0
+    //   - see locations in the vertex shader
+    //   - use sizeof and offsetof with Vertex structure
+    VkVertexInputBindingDescription vertexInputBindingDescription {
+        .binding = 0,
+        .stride = sizeof(Vertex),
+        .inputRate = VK_VERTEX_INPUT_RATE_VERTEX
+    };
+
+    std::vector<VkVertexInputAttributeDescription> attribDescriptions {};
+    VkVertexInputAttributeDescription vertexInputAttribDescriptionPosition {
+        .location = 0,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32B32_SFLOAT,
+        .offset = offsetof(Vertex, pos)
+    };
+    attribDescriptions.push_back(vertexInputAttribDescriptionPosition);
+
+    VkVertexInputAttributeDescription vertexInputAttribDescriptionTexCoord {
+        .location = 1,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32B32_SFLOAT,
+        .offset = offsetof(Vertex, pos)
+    };
+    attribDescriptions.push_back(vertexInputAttribDescriptionTexCoord);
+
+    VkPipelineVertexInputStateCreateInfo vertexInputStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .vertexBindingDescriptionCount = 1,
+        .pVertexBindingDescriptions = &vertexInputBindingDescription,
+        .vertexAttributeDescriptionCount = static_cast<uint32_t>(attribDescriptions.size()),
+        .pVertexAttributeDescriptions = attribDescriptions.data()
+    };
+
+    // - create input assemply state create info structure
+    //   - vertex data consists of a triangle list
+
+    VkPipelineInputAssemblyStateCreateInfo inputAssemblyStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+        .primitiveRestartEnable = VK_FALSE
+    };
+
+    // - create viewport state create info structure
+    //   - viewport and scissor will be dynamic state
+
+    VkPipelineViewportStateCreateInfo viewportStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .viewportCount = 0,
+        .pViewports = nullptr,
+        .scissorCount = 0,
+        .pScissors = nullptr
+    };
+
+    // - create rasterization state create info structure
+    //   - set polygon mode to fill
+
+    VkPipelineRasterizationStateCreateInfo rasterStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .depthClampEnable = VK_FALSE,
+        .rasterizerDiscardEnable = VK_FALSE,
+        .polygonMode = VK_POLYGON_MODE_FILL,
+        .cullMode = VK_CULL_MODE_NONE,
+        .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
+        .depthBiasEnable = VK_FALSE,
+        .depthBiasClamp = 0.0f,
+        .depthBiasClamp = 0.0f,
+        .depthBiasSlopeFactor = 0.0f,
+        .lineWidth = 0.0f
+    };
+
+    // - create multisample state create info structure
+    //   - disable multisampling
+
+    VkPipelineMultisampleStateCreateInfo multisampleStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+        .sampleShadingEnable = VK_FALSE,
+        .pSampleMask = nullptr,
+        .alphaToCoverageEnable = VK_FALSE,
+        .alphaToOneEnable = VK_FALSE
+    };
+
+    // - create depth-stencil state create info structure
+    //   - enable depth test
+    //   - disable stencil test
+
+
+
+    // - create color blend state create info structure
+    //   - disable color blending
+    // - create dynamic state create info
+    //   - viewport and scissor are dynamic state
+    // - create graphics pipeline object
+    //   - use all previously created create infos
+    //   - use _pipelineLyout
+    //   - use _renderPass
+    // - store object in _graphicsPipeline
+    // - destroy the shader modules
 }
 
 // destroy the render pass object

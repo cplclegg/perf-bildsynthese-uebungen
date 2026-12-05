@@ -19,7 +19,7 @@ private:
         {"INDEX", VK_BUFFER_USAGE_INDEX_BUFFER_BIT},
         {"VERTEX", VK_BUFFER_USAGE_VERTEX_BUFFER_BIT},
         {"INDIRECT", VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT}
-    }
+    };
 public:
     static VkBufferUsageFlags usageFlagsVertexPerformant()
     {
