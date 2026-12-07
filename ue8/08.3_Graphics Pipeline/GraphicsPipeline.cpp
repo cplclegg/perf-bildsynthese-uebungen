@@ -4,7 +4,6 @@
 #include "GraphicsPipeline.hpp"
 #include "VulkanUtils.hpp"
 #include <vector>
-#include <bits/fs_path.h>
 
 // create a render pass object
 // - with one color and one depth attachment
@@ -150,7 +149,7 @@ void GraphicsPipeline::createPipelineLayout()
         .pPushConstantRanges = nullptr
     };
 
-    if (vkCreatePipelineLayout(_device, &pipelineLayoutCI, nullptr, _pipelineLayout) != VK_SUCCESS)
+    if (vkCreatePipelineLayout(_device, &pipelineLayoutCI, nullptr, &_pipelineLayout) != VK_SUCCESS)
     {
         throw std::runtime_error("Error creating graphics pipeline layout");
     }
@@ -212,6 +211,8 @@ void GraphicsPipeline::createPipeline()
         .pName = "main",
         .pSpecializationInfo = nullptr
     };
+
+    std::vector shaderStages {vertexShaderStageCI, fragmentShaderStageCI};
 
     // - create vertex input state create info structure
     //   - binding is 0
@@ -287,7 +288,7 @@ void GraphicsPipeline::createPipeline()
         .cullMode = VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable = VK_FALSE,
-        .depthBiasClamp = 0.0f,
+        .depthBiasConstantFactor = 0.0f,
         .depthBiasClamp = 0.0f,
         .depthBiasSlopeFactor = 0.0f,
         .lineWidth = 0.0f
@@ -302,6 +303,7 @@ void GraphicsPipeline::createPipeline()
         .flags = 0,
         .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
         .sampleShadingEnable = VK_FALSE,
+        .minSampleShading {},
         .pSampleMask = nullptr,
         .alphaToCoverageEnable = VK_FALSE,
         .alphaToOneEnable = VK_FALSE
@@ -311,40 +313,116 @@ void GraphicsPipeline::createPipeline()
     //   - enable depth test
     //   - disable stencil test
 
-
+    VkPipelineDepthStencilStateCreateInfo depthStencilStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .depthTestEnable = VK_TRUE,
+        .depthWriteEnable = VK_TRUE,
+        .depthCompareOp = VK_COMPARE_OP_LESS,
+        .depthBoundsTestEnable = VK_FALSE,
+        .stencilTestEnable = VK_FALSE,
+        .front {},
+        .back {},
+        .minDepthBounds {},
+        .maxDepthBounds {}
+    };
 
     // - create color blend state create info structure
     //   - disable color blending
+
+    VkPipelineColorBlendAttachmentState colorBlendAttachmentState {
+        .blendEnable = VK_FALSE,
+        .srcColorBlendFactor {},
+        .dstColorBlendFactor {},
+        .colorBlendOp {},
+        .srcAlphaBlendFactor {},
+        .dstAlphaBlendFactor {},
+        .alphaBlendOp {},
+        .colorWriteMask {}
+    };
+
+    VkPipelineColorBlendStateCreateInfo colorBlendStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .logicOpEnable = VK_FALSE,
+        .logicOp {},
+        .attachmentCount = 1,
+        .pAttachments = &colorBlendAttachmentState,
+        .blendConstants {}
+    };
+
     // - create dynamic state create info
     //   - viewport and scissor are dynamic state
+
+    std::vector dynamicStates {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+
+    VkPipelineDynamicStateCreateInfo dynamicStateCI {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
+        .pDynamicStates = dynamicStates.data()
+    };
+
     // - create graphics pipeline object
     //   - use all previously created create infos
     //   - use _pipelineLyout
     //   - use _renderPass
+
+    VkGraphicsPipelineCreateInfo graphicsPipelineCI {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags {},
+        .stageCount = static_cast<uint32_t>(shaderStages.size()),
+        .pStages = shaderStages.data(),
+        .pVertexInputState = &vertexInputStateCI,
+        .pInputAssemblyState = &inputAssemblyStateCI,
+        .pTessellationState = nullptr,
+        .pViewportState = &viewportStateCI,
+        .pRasterizationState = &rasterStateCI,
+        .pMultisampleState = &multisampleStateCI,
+        .pDepthStencilState = &depthStencilStateCI,
+        .pColorBlendState = &colorBlendStateCI,
+        .pDynamicState = &dynamicStateCI,
+        .layout = _pipelineLayout,
+        .renderPass = _renderPass,
+        .subpass {},
+        .basePipelineHandle {},
+        .basePipelineIndex {}
+    };
     // - store object in _graphicsPipeline
+    if (vkCreateGraphicsPipelines(_device, VK_NULL_HANDLE, 1, &graphicsPipelineCI, nullptr, &_graphicsPipeline) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating graphics pipeline");
+    }
+
     // - destroy the shader modules
+    vkDestroyShaderModule(_device, vertexShader, nullptr);
+    vkDestroyShaderModule(_device, fragmentShader, nullptr);
 }
 
 // destroy the render pass object
 void GraphicsPipeline::cleanupRenderPass()
 {
-
+    vkDestroyRenderPass(_device, _renderPass, nullptr);
 }
 
 // destroy the descriptor set layout object
 void GraphicsPipeline::cleanupDescriptorSetLayout()
 {
-
+    vkDestroyDescriptorSetLayout(_device, _descriptorSetLayout, nullptr);
 }
 
 // destroy the pipeline layout object
 void GraphicsPipeline::cleanupPipelineLayout()
 {
-
+    vkDestroyPipelineLayout(_device, _pipelineLayout, nullptr);
 }
 
 // destroy the pipeline object
 void GraphicsPipeline::cleanupPipeline()
 {
-
+    vkDestroyPipeline(_device, _graphicsPipeline, nullptr);
 }
