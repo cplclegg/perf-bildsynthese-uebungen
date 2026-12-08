@@ -16,7 +16,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Window.hpp"
-#include "Swapchain.hpp"
+#include "SwapChain.hpp"
 #include "Depthbuffer.hpp"
 #include "GraphicsPipeline.hpp"
 #include "Framebuffers.hpp"
