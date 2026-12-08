@@ -22,7 +22,7 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
     attachmentReferences.push_back(colorAttachmentReference);
 
     VkAttachmentReference depthAttachmentReference {
-        .attachment = 0,
+        .attachment = 1,
         .layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
     };
     attachmentReferences.push_back(depthAttachmentReference);
@@ -30,13 +30,13 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
     VkSubpassDescription subpassDescription {
         .flags = 0,
         .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
-        .inputAttachmentCount = 0,
+        .inputAttachmentCount {},
         .pInputAttachments = nullptr,
         .colorAttachmentCount = 1,
         .pColorAttachments = &colorAttachmentReference,
         .pResolveAttachments = nullptr,
         .pDepthStencilAttachment = &depthAttachmentReference,
-        .preserveAttachmentCount = 0,
+        .preserveAttachmentCount {},
         .pPreserveAttachments = nullptr
     };
 
@@ -46,7 +46,7 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
         .flags = 0,
         .format = colorAttachmentFormat,
         .samples = VK_SAMPLE_COUNT_1_BIT,
-        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, // todo: check if correct
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
         .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
@@ -59,8 +59,8 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
         .flags = 0,
         .format = depthAttachmentFormat,
         .samples = VK_SAMPLE_COUNT_1_BIT,
-        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, // todo: check if correct
-        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
         .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
         .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
@@ -72,9 +72,9 @@ void GraphicsPipeline::createRenderPass(VkFormat colorAttachmentFormat, VkFormat
         .srcSubpass = VK_SUBPASS_EXTERNAL,
         .dstSubpass = 0,
         .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-        .dstStageMask {},
+        .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
         .srcAccessMask = 0,
-        .dstAccessMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
         .dependencyFlags {}
     };
 
@@ -114,7 +114,7 @@ void GraphicsPipeline::createDescriptorSetLayout()
 
     VkDescriptorSetLayoutBinding imageSampler {
         .binding = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
         .descriptorCount = 1,
         .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
         .pImmutableSamplers = nullptr};
@@ -237,7 +237,7 @@ void GraphicsPipeline::createPipeline()
         .location = 1,
         .binding = 0,
         .format = VK_FORMAT_R32G32B32_SFLOAT,
-        .offset = offsetof(Vertex, pos)
+        .offset = offsetof(Vertex, tex)
     };
     attribDescriptions.push_back(vertexInputAttribDescriptionTexCoord);
 
@@ -269,9 +269,9 @@ void GraphicsPipeline::createPipeline()
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0,
-        .viewportCount = 0,
+        .viewportCount = 1,
         .pViewports = nullptr,
-        .scissorCount = 0,
+        .scissorCount = 1,
         .pScissors = nullptr
     };
 
@@ -286,12 +286,12 @@ void GraphicsPipeline::createPipeline()
         .rasterizerDiscardEnable = VK_FALSE,
         .polygonMode = VK_POLYGON_MODE_FILL,
         .cullMode = VK_CULL_MODE_NONE,
-        .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
+        .frontFace = VK_FRONT_FACE_CLOCKWISE,
         .depthBiasEnable = VK_FALSE,
-        .depthBiasConstantFactor = 0.0f,
-        .depthBiasClamp = 0.0f,
-        .depthBiasSlopeFactor = 0.0f,
-        .lineWidth = 0.0f
+        .depthBiasConstantFactor {},
+        .depthBiasClamp {},
+        .depthBiasSlopeFactor {},
+        .lineWidth {}
     };
 
     // - create multisample state create info structure
@@ -324,8 +324,8 @@ void GraphicsPipeline::createPipeline()
         .stencilTestEnable = VK_FALSE,
         .front {},
         .back {},
-        .minDepthBounds {},
-        .maxDepthBounds {}
+        .minDepthBounds = 0.0f,
+        .maxDepthBounds = 1.0f
     };
 
     // - create color blend state create info structure
@@ -339,7 +339,7 @@ void GraphicsPipeline::createPipeline()
         .srcAlphaBlendFactor {},
         .dstAlphaBlendFactor {},
         .alphaBlendOp {},
-        .colorWriteMask {}
+        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT
     };
 
     VkPipelineColorBlendStateCreateInfo colorBlendStateCI {
@@ -347,10 +347,10 @@ void GraphicsPipeline::createPipeline()
         .pNext = nullptr,
         .flags = 0,
         .logicOpEnable = VK_FALSE,
-        .logicOp {},
+        .logicOp = VK_LOGIC_OP_COPY,
         .attachmentCount = 1,
         .pAttachments = &colorBlendAttachmentState,
-        .blendConstants {}
+        .blendConstants {0.0f, 0.0f, 0.0f, 0.0f}
     };
 
     // - create dynamic state create info
