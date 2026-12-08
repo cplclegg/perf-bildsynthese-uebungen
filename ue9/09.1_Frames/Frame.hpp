@@ -4,7 +4,7 @@
 
 #include "Framebuffers.hpp"
 #include "Scene.hpp"
-#include "Swapchain.hpp"
+#include "SwapChain.hpp"
 
 class Frame {
 public:

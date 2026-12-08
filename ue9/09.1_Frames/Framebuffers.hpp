@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Swapchain.hpp"
+#include "SwapChain.hpp"
 #include "Depthbuffer.hpp"
 #include <cstddef>
 #include <vulkan/vulkan_core.h>
