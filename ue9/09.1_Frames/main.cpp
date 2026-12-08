@@ -6,7 +6,7 @@
 #include "Texture.hpp"
 #include "Window.hpp"
 #include "Surface.hpp"
-#include "Swapchain.hpp"
+#include "SwapChain.hpp"
 #include "Depthbuffer.hpp"
 #include "Framebuffers.hpp"
 #include "GraphicsPipeline.hpp"
