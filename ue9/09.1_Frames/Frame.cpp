@@ -4,6 +4,7 @@
 #include "Frame.hpp"
 #include "VulkanUtils.hpp"
 
+#define TIMEOUT 5000000000
 
     void Frame::createUniformBuffer()
     {
@@ -67,7 +68,7 @@
 
         if (vkMapMemory(_device, _uniformBufferMemory, 0, 3*sizeof(glm::mat4), 0, reinterpret_cast<void**>(&_uniformBufferMapped)) != VK_SUCCESS)
         {
-
+            throw std::runtime_error("Error mapping uniform buffer memory");
         }
 
     }
@@ -114,7 +115,15 @@
     //   - use _inFlightFence to store the fence
     void Frame::createSyncObjects()
     {
-
+        VkSemaphoreCreateInfo semaphoreCI {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0
+        };
+        if (vkCreateSemaphore(_device, &semaphoreCI, nullptr, &_renderSemaphore) != VK_SUCCESS)
+        {
+            throw std::runtime_error("Error creating render semaphore");
+        }
     }
 
     // destroy all created objects
@@ -124,13 +133,16 @@
     // - destroy _inFlightFence
     void Frame::cleanup()
     {
-
+        vkDestroyBuffer(_device, _uniformBuffer, nullptr);
+        vkFreeMemory(_device, _uniformBufferMemory, nullptr);
+        vkDestroySemaphore(_device, _renderSemaphore, nullptr);
+        vkDestroyFence(_device, _inFlightFence, nullptr);
     }
 
     // wait for _inFlightFence
     void Frame::waitForFence()
     {
-
+        vkWaitForFences(_device, 1, &_inFlightFence, VK_TRUE, TIMEOUT);
     }
 
     // update _descriptorSet
