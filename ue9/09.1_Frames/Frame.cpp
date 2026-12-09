@@ -4,6 +4,7 @@
 #include "Frame.hpp"
 
 #include <cstring>
+#include <iostream>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 
@@ -24,14 +25,14 @@ void Frame::createUniformBuffer()
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0,
-        .size = 3*sizeof(glm::mat4),
+        .size = sizeof(UniformBufferObject),
         .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .queueFamilyIndexCount = 0,
         .pQueueFamilyIndices = nullptr
     };
 
-    if (vkCreateBuffer(_device, &uboCI, nullptr, _uniformBuffer) != VK_SUCCESS)
+    if (vkCreateBuffer(_device, &uboCI, nullptr, &_uniformBuffer) != VK_SUCCESS)
     {
         throw std::runtime_error("Error creating uniform buffer");
     }
@@ -72,7 +73,7 @@ void Frame::createUniformBuffer()
     // - map memory
     //   - use _uniformBufferMapped with static_cast to store the pointer
 
-    if (vkMapMemory(_device, _uniformBufferMemory, 0, 3*sizeof(glm::mat4), 0, reinterpret_cast<void**>(&_uniformBufferMapped)) != VK_SUCCESS)
+    if (vkMapMemory(_device, _uniformBufferMemory, 0, sizeof(UniformBufferObject), 0, reinterpret_cast<void**>(&_uniformBufferMapped)) != VK_SUCCESS)
     {
         throw std::runtime_error("Error mapping uniform buffer memory");
     }
@@ -113,14 +114,13 @@ void Frame::allocateCommandBuffer(VkCommandPool commandPool)
     }
 }
 
-// create the objects needed for synchronization
-// - create a semaphore for rendering
-//   - use _renderSemaphore to store the semaphore
-// - create a fence to synchronize with device
-//   - create the fence signaled
-//   - use _inFlightFence to store the fence
+
+
 void Frame::createSyncObjects()
 {
+    // create the objects needed for synchronization
+    // - create a semaphore for rendering
+    //   - use _renderSemaphore to store the semaphore
     VkSemaphoreCreateInfo semaphoreCI {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
         .pNext = nullptr,
@@ -129,6 +129,18 @@ void Frame::createSyncObjects()
     if (vkCreateSemaphore(_device, &semaphoreCI, nullptr, &_renderSemaphore) != VK_SUCCESS)
     {
         throw std::runtime_error("Error creating render semaphore");
+    }
+    // - create a fence to synchronize with device
+    //   - create the fence signaled
+    //   - use _inFlightFence to store the fence
+    VkFenceCreateInfo fenceCI {
+        .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = VK_FENCE_CREATE_SIGNALED_BIT
+    };
+    if (vkCreateFence(_device, &fenceCI, nullptr, &_inFlightFence) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error creating inflight fencce");
     }
 }
 
@@ -148,7 +160,8 @@ void Frame::cleanup()
 // wait for _inFlightFence
 void Frame::waitForFence()
 {
-    vkWaitForFences(_device, 1, &_inFlightFence, VK_TRUE, TIMEOUT);
+    auto result = vkWaitForFences(_device, 1, &_inFlightFence, VK_TRUE, TIMEOUT);
+    if (result != VK_SUCCESS) throw std::runtime_error("Fence result not VK_SUCCESS");
 }
 
 // update _descriptorSet
@@ -265,7 +278,7 @@ void Frame::recordCommandBuffer(Scene* scene, uint32_t imageIndex)
     };
     clearValues.push_back(clearColor);
     VkClearValue clearDepthStencil {
-        .depthStencil = {1, 0}
+        .depthStencil = {1.0f, 0}
     };
     clearValues.push_back(clearDepthStencil);
 
@@ -275,7 +288,7 @@ void Frame::recordCommandBuffer(Scene* scene, uint32_t imageIndex)
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
         .pNext = nullptr,
         .renderPass = scene->getRenderPass(),
-        .framebuffer = _framebuffers->getFramebuffer(),
+        .framebuffer = _framebuffers->getFramebuffer(imageIndex),
         .renderArea = {0, 0, extent},
         .clearValueCount = static_cast<uint32_t>(clearValues.size()),
         .pClearValues = clearValues.data()
@@ -320,7 +333,8 @@ void Frame::recordCommandBuffer(Scene* scene, uint32_t imageIndex)
     // - bind vertex buffer
     //   - get vertex buffer by calling scene->getVertexBuffer()
     auto vertexBuffer = scene->getVertexBuffer();
-    vkCmdBindVertexBuffers(_commandBuffer, 0, 1, &vertexBuffer, nullptr);
+    const VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(_commandBuffer, 0, 1, &vertexBuffer, &offset);
 
     // - draw
     //   - get vertex count by calling scene->getVertexCount()
@@ -358,7 +372,10 @@ void Frame::submitCommandBuffer(uint32_t imageIndex)
         .signalSemaphoreCount = 1,
         .pSignalSemaphores = &presentationSemaphore
     };
-    vkResetFences(_device, 1, &_inFlightFence);
+    if (vkResetFences(_device, 1, &_inFlightFence) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Error resetting inflight fence");
+    };
     if (vkQueueSubmit(_graphicsQueue, 1, &submitInfo, _inFlightFence) != VK_SUCCESS)
     {
         throw std::runtime_error("Error submitting command buffer to graphics queue");
