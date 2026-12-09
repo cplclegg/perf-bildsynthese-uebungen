@@ -236,7 +236,7 @@ void GraphicsPipeline::createPipeline()
     VkVertexInputAttributeDescription vertexInputAttribDescriptionTexCoord {
         .location = 1,
         .binding = 0,
-        .format = VK_FORMAT_R32G32B32_SFLOAT,
+        .format = VK_FORMAT_R32G32_SFLOAT,
         .offset = offsetof(Vertex, tex)
     };
     attribDescriptions.push_back(vertexInputAttribDescriptionTexCoord);
