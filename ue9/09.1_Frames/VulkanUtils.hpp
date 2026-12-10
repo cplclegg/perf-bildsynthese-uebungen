@@ -4,13 +4,13 @@
 #include <fstream>
 #include <stdexcept>
 #include <vector>
-class VulkanUtils {
- private:
- public:
+namespace VulkanUtils {
+ //private:
+ //public:
   //==================================================================================================================
   //=================================  Copy data from sourceBuffer to DestinationBuffer ==============================
   //==================================================================================================================
-  static void copyBuffer(VkBuffer sourceBuffer, VkBuffer destinationBuffer, VkCommandPool commandPool, VkDevice device,
+  inline void copyBuffer(VkBuffer sourceBuffer, VkBuffer destinationBuffer, VkCommandPool commandPool, VkDevice device,
                          uint32_t queueFamilyIndex, uint32_t size) {
 
     VkCommandBufferAllocateInfo cmdBufferAllocateInfo{};
@@ -56,7 +56,7 @@ class VulkanUtils {
   //=================================  Copy data from sourceBuffer to destinationImage ===============================
   //==================================================================================================================
 
-  static void copyBufferToImage(VkBuffer sourceBuffer, VkImage destinationImage, uint32_t mipLevels, VkCommandPool commandPool,
+  inline void copyBufferToImage(VkBuffer sourceBuffer, VkImage destinationImage, uint32_t mipLevels, VkCommandPool commandPool,
                                 VkDevice device, uint32_t width, uint32_t height, VkQueue queue) {
 
     // set up structures for the needed commands
@@ -278,7 +278,7 @@ class VulkanUtils {
   //==================================================================================================================
   //================================= Read contents of filename into a vector of chars ===============================
   //==================================================================================================================
-  static std::vector<char> readFile(const std::string& filename) {
+  inline std::vector<char> readFile(const std::string& filename) {
     std::ifstream file{filename, std::ios::ate | std::ios::binary};
 
     if (!file.is_open()) {
@@ -296,7 +296,7 @@ class VulkanUtils {
   //==================================================================================================================
   //======================== Return first memory type index matching requirements and flags ==========================
   //==================================================================================================================
-  static uint32_t chooseMemoryType(VkPhysicalDeviceMemoryProperties pdMemProps, VkMemoryRequirements requirements,
+  inline uint32_t chooseMemoryType(VkPhysicalDeviceMemoryProperties pdMemProps, VkMemoryRequirements requirements,
                                    VkMemoryPropertyFlags flags) {
     for (uint32_t i = 0; i < pdMemProps.memoryTypeCount; ++i) {
       if (requirements.memoryTypeBits & (1 << i) && (pdMemProps.memoryTypes[i].propertyFlags & flags) == flags) {
